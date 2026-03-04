@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ontologie de Triage · Règles SWRL</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0A2342; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 16px; }
+
+  .nav-dots { display: flex; gap: 10px; margin-bottom: 14px; }
+  .nav-dot { width: 12px; height: 12px; border-radius: 50%; background: #546E7A; cursor: pointer; transition: all .25s; border: none; }
+  .nav-dot.active { background: #00ACC1; transform: scale(1.3); }
+
+  .slide { display: none; width: 960px; min-height: 540px; background: #F5F7FA; border-radius: 12px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.5); position: relative; }
+  .slide.active { display: flex; flex-direction: column; }
+
+  /* ── HEADER ─────────────────────────────────────────────────────── */
+  .hdr { background: #0A2342; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .hdr h1 { color: #fff; font-size: 18px; font-weight: 700; }
+  .hdr .badge { color: #90CAF9; font-size: 11px; font-style: italic; }
+
+  /* ── SLIDE 1 CONTENT ────────────────────────────────────────────── */
+  .s1-body { flex: 1; display: grid; grid-template-columns: 200px 1fr 200px; gap: 16px; padding: 18px 20px; position: relative; }
+
+  .btn-col { display: flex; flex-direction: column; gap: 14px; }
+  .popup-btn { border: none; cursor: pointer; border-radius: 10px; padding: 14px 12px; color: #fff; font-size: 12px; font-weight: 700; text-align: center; line-height: 1.4; transition: transform .2s, box-shadow .2s; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+  .popup-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.3); }
+  .popup-btn .btn-icon { font-size: 22px; display: block; margin-bottom: 6px; }
+  .popup-btn .btn-hint { font-size: 9px; opacity: .8; margin-top: 4px; }
+
+  /* ── CENTER DIAGRAM ─────────────────────────────────────────────── */
+  .center-diagram { background: #fff; border-radius: 12px; border: 2px solid #00ACC1; padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.1); align-self: center; }
+  .diag-header { background: #00ACC1; color: #fff; font-size: 11px; font-weight: 700; text-align: center; padding: 6px; border-radius: 6px; margin-bottom: 4px; }
+  .diag-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; background: #F0FDFD; }
+  .diag-icon { font-size: 16px; }
+  .diag-label { font-size: 11px; font-weight: 700; color: #1A237E; }
+  .diag-sub { font-size: 9px; color: #546E7A; }
+
+  /* ── OVERLAY & POPUP ─────────────────────────────────────────────── */
+  .overlay { display: none; position: absolute; inset: 0; background: rgba(10,35,66,.55); z-index: 10; border-radius: 12px; backdrop-filter: blur(2px); }
+  .overlay.show { display: flex; align-items: center; justify-content: center; }
+
+  .popup { background: #fff; border-radius: 14px; padding: 0; width: 420px; box-shadow: 0 20px 50px rgba(0,0,0,.4); overflow: hidden; animation: popIn .2s ease; }
+  @keyframes popIn { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .popup-hdr { padding: 14px 18px; color: #fff; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .popup-body { padding: 16px 20px 8px; }
+  .popup-item { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+  .popup-item .dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .popup-item .txt { font-size: 13px; color: #263238; line-height: 1.4; }
+  .popup-item .txt strong { color: #1A237E; }
+  .back-btn { margin: 12px 20px 16px; border: none; border-radius: 8px; padding: 9px 18px; font-size: 12px; font-weight: 700; cursor: pointer; background: #E3F2FD; color: #1565C0; transition: background .2s; }
+  .back-btn:hover { background: #BBDEFB; }
+
+  /* ── FOOTER BAR ─────────────────────────────────────────────────── */
+  .footer-bar { background: #0A2342; color: #B3E5FC; font-size: 10px; padding: 7px 20px; display: flex; align-items: center; justify-content: space-between; }
+  .goto-quiz-btn { background: #00ACC1; color: #fff; border: none; border-radius: 8px; padding: 5px 16px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .2s; }
+  .goto-quiz-btn:hover { background: #00838F; }
+
+  /* ── SLIDE 2 ─────────────────────────────────────────────────────── */
+  .s2-body { flex: 1; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .quiz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1; }
+  .quiz-card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.12); cursor: pointer; transition: transform .2s; display: flex; flex-direction: column; }
+  .quiz-card:hover { transform: translateY(-3px); }
+  .quiz-card-hdr { padding: 10px 14px; color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .quiz-card-body { padding: 10px 14px; flex: 1; }
+  .quiz-patient { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .quiz-hint { font-size: 10px; color: #546E7A; font-style: italic; }
+
+  .quiz-result { display: none; background: #F8FFF8; border-radius: 12px; border: 2px solid #81C784; padding: 14px 18px; margin-top: -6px; }
+  .quiz-result.show { display: block; animation: popIn .2s ease; }
+  .result-rule { font-size: 12px; color: #4A148C; margin-bottom: 8px; background: #F3E5F5; padding: 6px 10px; border-radius: 6px; border-left: 3px solid #AB47BC; }
+  .result-verdict { font-size: 15px; font-weight: 700; padding: 8px 12px; border-radius: 6px; }
+  .result-back { margin-top: 10px; border: none; background: #E3F2FD; color: #1565C0; padding: 6px 14px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .result-back:hover { background: #BBDEFB; }
+  .back-slide { background: #1565C0; color: #fff; border: none; border-radius: 8px; padding: 7px 20px; font-size: 12px; font-weight: 700; cursor: pointer; align-self: center; transition: background .2s; }
+  .back-slide:hover { background: #0D47A1; }
+</style>
+</head>
+<body>
+
+<div class="nav-dots">
+  <button class="nav-dot active" onclick="showSlide(0)" title="Carte interactive"></button>
+  <button class="nav-dot" onclick="showSlide(1)" title="Quiz triage"></button>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     SLIDE 1 – Carte Interactive
+═══════════════════════════════════════════════════════════════ -->
+<div class="slide active" id="slide-0">
+  <div class="hdr">
+    <h1>Ontologie de Triage · Règles SWRL</h1>
+    <span class="badge">Carte interactive — cliquez les boutons</span>
+  </div>
+
+  <div class="s1-body" id="s1-body">
+    <!-- LEFT BUTTONS -->
+    <div class="btn-col">
+      <button class="popup-btn" style="background:#1565C0" onclick="openPopup('classes')">
+        <span class="btn-icon">📦</span>
+        Classes
+        <div class="btn-hint">▶ Afficher détails</div>
+      </button>
+      <button class="popup-btn" style="background:#00695C" onclick="openPopup('props')">
+        <span class="btn-icon">🔗</span>
+        Propriétés
+        <div class="btn-hint">▶ Afficher détails</div>
+      </button>
+    </div>
+
+    <!-- CENTER DIAGRAM -->
+    <div class="center-diagram">
+      <div class="diag-header">Patient → ArrivéeUrgences</div>
+      <div class="diag-row"><span class="diag-icon">🎯</span><div><div class="diag-label">NiveauTriage</div><div class="diag-sub">CCMU 1 – 5</div></div></div>
+      <div class="diag-row"><span class="diag-icon">🏥</span><div><div class="diag-label">Orientation</div><div class="diag-sub">Déchocage / Salle d'attente</div></div></div>
+      <div class="diag-row"><span class="diag-icon">💊</span><div><div class="diag-label">Symptôme</div><div class="diag-sub">Douleur, SpO₂ basse…</div></div></div>
+      <div class="diag-row"><span class="diag-icon">📊</span><div><div class="diag-label">Constantes</div><div class="diag-sub">SaO₂, Tension systolique, Âge</div></div></div>
+    </div>
+
+    <!-- RIGHT BUTTONS -->
+    <div class="btn-col">
+      <button class="popup-btn" style="background:#6A1B9A" onclick="openPopup('swrl')">
+        <span class="btn-icon">⚙️</span>
+        Règles SWRL
+        <div class="btn-hint">▶ Afficher détails</div>
+      </button>
+      <button class="popup-btn" style="background:#BF360C" onclick="openPopup('tests')">
+        <span class="btn-icon">🧪</span>
+        Tests / Scénarios
+        <div class="btn-hint">▶ Afficher détails</div>
+      </button>
+    </div>
+
+    <!-- OVERLAY -->
+    <div class="overlay" id="overlay" onclick="closePopup()">
+      <!-- POPUP: Classes -->
+      <div class="popup" id="popup-classes" style="display:none" onclick="event.stopPropagation()">
+        <div class="popup-hdr" style="background:#1565C0">📦 Classes de l'Ontologie</div>
+        <div class="popup-body">
+          <div class="popup-item"><div class="dot" style="background:#1565C0"></div><div class="txt"><strong>Patient</strong> — individu pris en charge aux urgences</div></div>
+          <div class="popup-item"><div class="dot" style="background:#1565C0"></div><div class="txt"><strong>ArrivéeUrgences</strong> — événement d'admission clinique</div></div>
+          <div class="popup-item"><div class="dot" style="background:#1565C0"></div><div class="txt"><strong>Symptôme</strong> — motif de consultation (douleur, dyspnée…)</div></div>
+          <div class="popup-item"><div class="dot" style="background:#1565C0"></div><div class="txt"><strong>NiveauTriage</strong> — classification CCMU attribuée (1 à 5)</div></div>
+          <div class="popup-item"><div class="dot" style="background:#1565C0"></div><div class="txt"><strong>Orientation</strong> — zone de prise en charge assignée</div></div>
+        </div>
+        <button class="back-btn" onclick="closePopup()">◀ Retour</button>
+      </div>
+
+      <!-- POPUP: Propriétés -->
+      <div class="popup" id="popup-props" style="display:none" onclick="event.stopPropagation()">
+        <div class="popup-hdr" style="background:#00695C">🔗 Propriétés de l'Ontologie</div>
+        <div class="popup-body">
+          <div class="popup-item"><div class="dot" style="background:#00695C"></div><div class="txt"><strong>aArrivee</strong> — relie Patient → ArrivéeUrgences</div></div>
+          <div class="popup-item"><div class="dot" style="background:#00695C"></div><div class="txt"><strong>aSymptome</strong> — relie ArrivéeUrgences → Symptôme</div></div>
+          <div class="popup-item"><div class="dot" style="background:#00695C"></div><div class="txt"><strong>aNiveauTriage</strong> — relie ArrivéeUrgences → NiveauTriage</div></div>
+          <div class="popup-item"><div class="dot" style="background:#00695C"></div><div class="txt"><strong>aOrientation</strong> — relie ArrivéeUrgences → Orientation</div></div>
+        </div>
+        <button class="back-btn" onclick="closePopup()">◀ Retour</button>
+      </div>
+
+      <!-- POPUP: SWRL -->
+      <div class="popup" id="popup-swrl" style="display:none" onclick="event.stopPropagation()">
+        <div class="popup-hdr" style="background:#6A1B9A">⚙️ Règles SWRL</div>
+        <div class="popup-body">
+          <div class="popup-item"><div class="dot" style="background:#6A1B9A"></div><div class="txt"><strong>Règle 1 :</strong> Si SaO₂ &lt; 90 → NiveauTriage = CCMU2 + Orientation = Déchocage</div></div>
+          <div class="popup-item"><div class="dot" style="background:#6A1B9A"></div><div class="txt"><strong>Règle 2 :</strong> Si TAsys &lt; 90 mmHg → NiveauTriage = CCMU2 + Orientation = Déchocage</div></div>
+          <div class="popup-item"><div class="dot" style="background:#AB47BC"></div><div class="txt" style="font-style:italic;color:#546E7A">Les règles sont exprimées en SWRL et inférées par un moteur OWL (ex. HermiT / Pellet)</div></div>
+        </div>
+        <button class="back-btn" onclick="closePopup()">◀ Retour</button>
+      </div>
+
+      <!-- POPUP: Tests -->
+      <div class="popup" id="popup-tests" style="display:none" onclick="event.stopPropagation()">
+        <div class="popup-hdr" style="background:#BF360C">🧪 Tests & Scénarios</div>
+        <div class="popup-body">
+          <div class="popup-item"><div class="dot" style="background:#BF360C"></div><div class="txt">🫁 <strong>SaO₂ = 85 %</strong> → CCMU 2 + Déchocage</div></div>
+          <div class="popup-item"><div class="dot" style="background:#BF360C"></div><div class="txt">🦷 <strong>Douleur dentaire stable</strong> → CCMU 5 + Salle d'attente</div></div>
+          <div class="popup-item"><div class="dot" style="background:#BF360C"></div><div class="txt">❤️ <strong>Douleur thoracique + âge > 50</strong> → Triage urgent + Orientation prioritaire</div></div>
+        </div>
+        <button class="back-btn" onclick="closePopup()">◀ Retour</button>
+      </div>
+    </div><!-- /overlay -->
+  </div>
+
+  <div class="footer-bar">
+    <span>⚙️ SWRL · OWL · CCMU · Urgences médicales</span>
+    <button class="goto-quiz-btn" onclick="showSlide(1)">▶ Aller au Quiz</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     SLIDE 2 – Quiz
+═══════════════════════════════════════════════════════════════ -->
+<div class="slide" id="slide-1">
+  <div class="hdr">
+    <h1>Quiz – Quel triage ?</h1>
+    <span class="badge">Cliquez une carte pour voir la règle et le résultat</span>
+  </div>
+
+  <div class="s2-body">
+    <div class="quiz-grid">
+      <!-- Scénario 1 -->
+      <div>
+        <div class="quiz-card" onclick="toggleQuiz(1)">
+          <div class="quiz-card-hdr" style="background:#1565C0">🫁 Scénario 1</div>
+          <div class="quiz-card-body">
+            <div class="quiz-patient" style="color:#1565C0">SaO₂ = 85 %</div>
+            <div class="quiz-hint">Constante respiratoire critique · Quelle orientation ?</div>
+          </div>
+        </div>
+        <div class="quiz-result" id="quiz-1">
+          <div class="result-rule">⚙️ Règle déclenchée : SaO₂ &lt; 90 → CCMU2 + Déchocage</div>
+          <div class="result-verdict" style="background:#FFEBEE;color:#C62828">🎯 CCMU 2  ·  Déchocage</div>
+          <button class="result-back" onclick="toggleQuiz(1)">◀ Masquer</button>
+        </div>
+      </div>
+
+      <!-- Scénario 2 -->
+      <div>
+        <div class="quiz-card" onclick="toggleQuiz(2)">
+          <div class="quiz-card-hdr" style="background:#00695C">🩺 Scénario 2</div>
+          <div class="quiz-card-body">
+            <div class="quiz-patient" style="color:#00695C">TAsys = 80 mmHg</div>
+            <div class="quiz-hint">Tension systolique basse · Quelle prise en charge ?</div>
+          </div>
+        </div>
+        <div class="quiz-result" id="quiz-2">
+          <div class="result-rule">⚙️ Règle déclenchée : TAsys &lt; 90 → CCMU2 + Déchocage</div>
+          <div class="result-verdict" style="background:#FFEBEE;color:#C62828">🎯 CCMU 2  ·  Déchocage</div>
+          <button class="result-back" onclick="toggleQuiz(2)">◀ Masquer</button>
+        </div>
+      </div>
+
+      <!-- Scénario 3 -->
+      <div>
+        <div class="quiz-card" onclick="toggleQuiz(3)">
+          <div class="quiz-card-hdr" style="background:#6A1B9A">🦷 Scénario 3</div>
+          <div class="quiz-card-body">
+            <div class="quiz-patient" style="color:#6A1B9A">Douleur dentaire stable</div>
+            <div class="quiz-hint">Symptôme non urgent · Constantes normales</div>
+          </div>
+        </div>
+        <div class="quiz-result" id="quiz-3">
+          <div class="result-rule">⚙️ Règle déclenchée : Symptôme bénin, constantes stables → CCMU5</div>
+          <div class="result-verdict" style="background:#E8F5E9;color:#1B5E20">🎯 CCMU 5  ·  Salle d'attente</div>
+          <button class="result-back" onclick="toggleQuiz(3)">◀ Masquer</button>
+        </div>
+      </div>
+
+      <!-- Scénario 4 -->
+      <div>
+        <div class="quiz-card" onclick="toggleQuiz(4)">
+          <div class="quiz-card-hdr" style="background:#BF360C">❤️ Scénario 4</div>
+          <div class="quiz-card-body">
+            <div class="quiz-patient" style="color:#BF360C">Douleur thoracique · âge &gt; 50</div>
+            <div class="quiz-hint">Facteur de risque cardiovasculaire · Quelle priorité ?</div>
+          </div>
+        </div>
+        <div class="quiz-result" id="quiz-4">
+          <div class="result-rule">⚙️ Règle déclenchée : Symptôme grave + âge > 50 → Urgent</div>
+          <div class="result-verdict" style="background:#FFF3E0;color:#E65100">🎯 Triage Urgent  ·  Orientation Prioritaire (Cardio)</div>
+          <button class="result-back" onclick="toggleQuiz(4)">◀ Masquer</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="back-slide" onclick="showSlide(0)">◀ Retour à la carte interactive</button>
+  </div>
+
+  <div class="footer-bar">
+    <span>🏥 Urgences · Ontologie OWL · Moteur SWRL</span>
+    <span style="color:#546E7A;font-size:10px">Cliquez sur une carte · résultat immédiat</span>
+  </div>
+</div>
+
+<script>
+function showSlide(idx) {
+  document.querySelectorAll('.slide').forEach((s,i) => s.classList.toggle('active', i===idx));
+  document.querySelectorAll('.nav-dot').forEach((d,i) => d.classList.toggle('active', i===idx));
+}
+
+function openPopup(key) {
+  document.getElementById('overlay').classList.add('show');
+  ['classes','props','swrl','tests'].forEach(k => {
+    document.getElementById('popup-'+k).style.display = k===key ? 'block' : 'none';
+  });
+}
+function closePopup() {
+  document.getElementById('overlay').classList.remove('show');
+}
+
+function toggleQuiz(n) {
+  const el = document.getElementById('quiz-'+n);
+  el.classList.toggle('show');
+}
+</script>
+</body>
+</html>
